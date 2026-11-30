@@ -883,10 +883,10 @@ if save_clicked:
 # ----------------------------
 # GLOBAL REVIEW NOTES
 # ----------------------------
-# Notes are saved to NOTES_FILE_PATH on GitHub but earlier notes are not shown here.
+# Notes are saved to NOTES_FILE_PATH on GitHub; existing notes are shown below the form.
 with st.expander("Review notes", expanded=False):
     st.caption("Add a general comment about the dataset or the review. Notes are saved for the "
-               "project team; earlier notes are not shown here.")
+               "project team.")
     with st.form("add_note", clear_on_submit=True):
         n1, n2 = st.columns([1, 4])
         author = n1.text_input("Your name / reviewer ID")
@@ -908,6 +908,15 @@ with st.expander("Review notes", expanded=False):
                 st.rerun()
             else:
                 st.error(f"Could not save note: {result}")
+
+    # Existing notes from review_notes.csv, newest first
+    notes_df = ss.get("notes")
+    st.markdown(f"**Existing notes** ({0 if notes_df is None else len(notes_df)})")
+    if notes_df is None or notes_df.empty:
+        st.caption("No notes yet.")
+    else:
+        st.dataframe(notes_df.iloc[::-1], hide_index=True, use_container_width=True,
+                     column_config={"note": st.column_config.TextColumn("note", width="large")})
 
 
 # ----------------------------
