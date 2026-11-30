@@ -63,6 +63,7 @@ NOTES_FILE_PATH = os.getenv("NOTES_FILE_PATH", "data/review_notes.csv")
 VOCAB_FILE_PATH = os.getenv("VOCAB_FILE_PATH", "data/controlled_vocabulary.json")
 
 REVIEWED_COL = "reviewed"          # checkbox column; matched case-insensitively, created if missing
+NOTES_COL = "reviewer_notes"       # per-row comments column; created if missing, always the last column
 REVIEWED_YES = "yes"               # value saved when the box is ticked
 REVIEWED_NO = ""                   # value saved when the box is unticked
 AUTO_REVIEW_ON_EDIT = False        # True = editing any cell in a row ticks "reviewed" for that row
@@ -168,11 +169,12 @@ def fetch_latest(token=None):
     rcol = reviewed_col_name(df.columns)
     if rcol not in df.columns:           # first time: add an empty "reviewed" column
         df[rcol] = REVIEWED_NO
-    # Keep the reviewer-notes column as the last column (in the grid and in the saved CSV)
-    ncol = notes_col_name(df.columns)
-    if ncol:
-        df = df[[c for c in df.columns if c != ncol] + [ncol]]
-        df.attrs["line_end"] = _line_end(text)
+    # Reviewer-notes column: create it if missing, and keep it last (in the grid and in the saved CSV)
+    ncol = notes_col_name(df.columns) or NOTES_COL
+    if ncol not in df.columns:
+        df[ncol] = ""
+    df = df[[c for c in df.columns if c != ncol] + [ncol]]
+    df.attrs["line_end"] = _line_end(text)
     return df, sha
 
 
@@ -356,7 +358,7 @@ For each record, check:
 - **Correct errors** where you know the right information.
 - **Resolve uncertain records:** Update fields marked *unresolved*, *unclear*, or *unknown* where possible.
 - **Use controlled vocabularies** where available, or enter your own classification if needed.
-- **Do not guess.** Leave uncertain information unchanged and add comments where clarification is needed.
+- **Do not guess.** Leave uncertain information unchanged and add comments in the **reviewer_notes** column (last column) where clarification is needed.
 - **Mark reviewed rows:** Tick the **"review" column** for every row you have checked, even if no changes were needed.
 
 ### Before you finish
@@ -376,6 +378,7 @@ df = full_df.copy()
 df.insert(0, ROW_ID, range(len(df)))
 
 RCOL = reviewed_col_name(full_df.columns)
+NCOL = notes_col_name(full_df.columns) or NOTES_COL
 
 # Put the reviewed column first so it is easy to tick and filter
 data_cols = [c for c in df.columns if c != ROW_ID]
@@ -702,6 +705,14 @@ for col in data_cols:
                 cellEditorPopup=True,
                 headerTooltip="Pick a suggested value, or type your own",
             )
+    if col == NCOL:
+        opts.update(
+            cellEditor="agLargeTextCellEditor",
+            cellEditorPopup=True,
+            cellEditorParams={"maxLength": 2000, "rows": 6, "cols": 50},
+            minWidth=250,
+            headerTooltip="Comments about this row (saved in the CSV). Shift+Enter for a new line.",
+        )
     if is_reviewed_col:
         opts.update(
             pinned="left",
